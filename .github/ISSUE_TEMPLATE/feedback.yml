@@ -1,0 +1,72 @@
+name: 🛠️ 動作報告・不具合・改善アイデアの共有
+description: 実機でのテスト結果、不具合のご連絡、改善のご提案など、お気軽にお寄せください。
+title: "【報告】"
+labels: ["feedback"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        おもちゃ修理の現場でのご活用や、検証へのご協力ありがとうございます！
+        臨床現場のおもちゃドクター仲間、若手エンジニア、ベテラン技術者の皆さままで、どなたでも大歓迎です。わかる範囲で構いませんので、以下の項目にご記入をお願いいたします。
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: 1. ご連絡の種類（必須）
+      description: 今回のご連絡に一番近いものをお選びください。
+      options:
+        - 🚗 実機での動作確認・成功報告（ベータ版テストなど）
+        - 🐛 不具合・エラーの報告（書き込みできない・動かない等）
+        - 💡 機能改善・回路やマニュアルへの提案
+        - ❓ 使い方・回路に関する質問・相談
+    validations:
+      required: true
+
+  - type: dropdown
+    id: target_mcu
+    attributes:
+      label: 2. ご使用のマイコン・バージョン（必須）
+      description: 使用されたモジュールとファームウェアをお選びください。
+      options:
+        - ESP-WROOM-02（従来版 / RC24NOW）
+        - ESP-WROOM-02（改訂ベータ版 / REV）
+        - ESP32-C3-WROOM-02（従来版 / RC24NOW32）
+        - ESP32-C3-WROOM-02（改訂ベータ版 / REV）
+        - ESP8684-WROOM-02C（ベータ版）
+        - その他・これから選定予定
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: 3. 内容の詳細（必須）
+      description: どのような状況で、何が起きたか（またはご提案内容）を自由にお書きください。
+      placeholder: |
+        例：
+        ・〇〇のラジコンにESP32-C3改訂版を組み込み、1セルLi-ion電池で正常に走行できました。
+        ・書き込み時にエラーが出てしまい、配線を確認したいです。
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 4. 実験環境・回路構成（任意）
+      description: 差し支えない範囲で、電源やモータードライバなどの構成をお知らせください。
+      placeholder: |
+        ・電源構成：（例：単3乾電池×3本、リチウムイオン電池 3.7V＋CH213K など）
+        ・モータードライバ：（例：MX612E、TA7291P、既存基板流用 など）
+        ・制御方式：（例：フルアクション / CCPデジプロ）
+    validations:
+      required: false
+
+  - type: textarea
+    id: free_comments
+    attributes:
+      label: 5. 自由記述・現場での気づき（任意）
+      description: 「ここが分かりにくかった」「こんな工夫をしたら上手くいった」など、どんなことでもお書きください！
+      placeholder: 回路図やマニュアルへのご感想、修理対象のおもちゃの特徴など、一言だけでも励みになります。
+    validations:
+      required: false
