@@ -1,4 +1,4 @@
-// ESP-WROOM-02 (ESP8266) コントローラー側 改訂版スケッチ (回路変更不要)
+// ESP-WROOM-02 (ESP8266) コントローラー側 改訂版スケッチ (オリジナルピン配列準拠)
 // 機能: 空きch自動選択(1/6/11ch)・起動時中立校正・CCP/FULL自動判別
 
 #include <ESP8266WiFi.h>
@@ -10,7 +10,8 @@
 #define LOOP_TMR      50    // 送信周期[ms]
 
 //==============================================
-// ポート割当て (既存ESP-WROOM-02回路図のまま)
+// ポート割当て (オリジナルESP-WROOM-02回路図準拠)
+// ※ 7番ピン(IO2)は起動時HIGH必須(10kΩプルアップ)のため未使用
 //==============================================
 #define LED_STS       16    // 通信状態表示 (IO16: 正論理 HIGHで点灯)
 #define SW_FWD        14    // 前進 SW (IO14: 負論理・内部プルアップ)
@@ -18,7 +19,7 @@
 #define SW_LFT        4     // 左折 SW (IO4: 負論理・内部プルアップ)
 #define SW_RGT        5     // 右折 SW (IO5: 負論理・内部プルアップ)
 #define SW_TRB        13    // ターボ SW (IO13: 負論理・内部プルアップ)
-#define SW_MODE       2     // 汎用SW動作モード (IO2: H=モーメンタリ, L=トグル)
+#define SW_MODE       3     // 汎用SW動作モード (IO3/RXD: H=モーメンタリ, L=トグル)
 #define SW_GPOUT      0     // 汎用SW入力 / DL兼用 (IO0: 負論理・内部プルアップ)
 
 //==============================================
@@ -99,8 +100,9 @@ void recv_cb(uint8_t *mac, uint8_t *data, uint8_t len) {
 // 初期設定
 //==============================================
 void setup(void) {
-  Serial.begin(115200);
-  Serial.println("\n--- RC24 CTRL (ESP02 REV) START ---");
+  // IO3(RXD)をモード切替SWとして使うため、シリアルはTX専用で初期化
+  Serial.begin(115200, SERIAL_8N1, SERIAL_TX_ONLY);
+  Serial.println("\n--- RC24 CTR (ESP02 REV) START ---");
 
   // ピン初期化
   pinMode(LED_STS, OUTPUT);
