@@ -96,7 +96,7 @@
 ---
 
 ## 🔄 改訂履歴 (Change Log)
-最新の回路図・改訂履歴・Arduino IDE ボード設定ガイドは **[Wiki（Home）](https://github.com)** をご覧ください。
+最新の回路図・改訂履歴・Arduino IDE ボード設定ガイドは **[Wiki（Home）](https://github.com/ToyDr-W/RC24_ESP_NOW/wiki)** をご覧ください。
 
 <details>
 <summary>クリックして詳細を展開 / Click to view details</summary>
