@@ -2,7 +2,7 @@
 **技適対応・ESPマイコン換装用ラジコンファームウェア（ESP-NOW）**  
 *Giteki-Compliant RC Firmware for ESP Microcontrollers using ESP-NOW*
 
-**対応マイコン**: `ESP-WROOM-02 (ESP8266)` / `ESP32-C3-WROOM-02`  
+**対応マイコン**: `ESP-WROOM-02 (ESP8266)` / `ESP32-C3-WROOM-02` / `ESP8684-WROOM-02C`
 **通信方式**: `ESP-NOW`（技適対応・2.4GHz帯）  
 **ライセンス**: 改変・再配布時はオリジナル開発者への帰属表示（Attribution）が必要です
 
@@ -54,8 +54,8 @@
 | **ESP32-C3-WROOM-02** (改訂版) | **ベータ版 (Beta)** | `RC24_ESP32C3_BDY_REV`<br>`RC24_ESP32C3_CTR_REV` | 電池電圧監視・ソフトスタート・空きch自動選択(1/6/11ch)に対応。 |
 | **ESP8684-WROOM-02C** | **ベータ版 (Beta)** | `RC24_ESP8684_BDY`<br>`RC24_ESP8684_CTR` | 上記C3版と同等機能を持つ省電力・低コスト系モジュールの選択肢。 |
 
-*   **📄 調整マニュアル**：各機種の電源・走行調整マニュアルは [`ドキュメント`](./ドキュメント) フォルダ内に格納しています。
-*   **📐 回路図・配線図**：各機種の画像フォルダ（`２．４ＧＨｚラジコン用ファームウェア（〇〇）画像`）内の末尾に `_REV` や `_DL` が付いたファイルをご参照ください。
+- **📄 調整マニュアル**：各機種の電源・走行調整マニュアル・ボード設定ガイドは [ `document` ](https://github.com/ToyDr-W/RC24_ESP_NOW/tree/main/document) フォルダ内に格納しています。
+- **📐 回路図・配線図**：各機種の最新回路図・書き込み配線図は [ `Circuit_Schematic` ](https://github.com/ToyDr-W/RC24_ESP_NOW/tree/main/Circuit_Schematic) フォルダ内の画像をご参照ください。
 
 ### 📥 データのダウンロード方法
 最新の回路図およびプログラム一式をダウンロードするには、 リポジトリ右上にある緑色の **`[ <> Code ]`** ボタンをクリックし、メニューの一番下にある **`Download ZIP`** から一括ダウンロードできます。
