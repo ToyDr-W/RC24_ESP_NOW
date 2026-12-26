@@ -2,8 +2,8 @@
 // ※安定稼働実績のある従来版は「RC24NOW（ESP02版）」をご利用ください。
 
 // Original Base Project: 名張市つつじが丘おもちゃ病院 院長 Dr.大泉 (Google Drive公開版 RC24)
-// Modified & Ported by ToyDr-W for ESP8684-WROOM-02C (ESP32-C2) [RC24NOW8684_EVO]
-// 継承・拡張: Hブリッジ貫通電流防止を継承し、Li-ion電池2段階電圧監視・PWMソフトスタート・1/6/11ch自動追従を追加
+// Modified & Ported by ToyDr-W for ESP8684-WROOM-02C (ESP32-C2) [RC24_ESP8684_BDY]
+// 継承・拡張: 相手MAC固定＆3秒自動解除・Hブリッジ貫通電流防止を継承し、Li-ion2段階電圧監視・PWMソフトスタート・1/6/11ch自動追従を追加
 
 #include <WiFi.h>
 #include <esp_wifi.h>
@@ -12,16 +12,18 @@
 //==============================================
 // アプリケーション設定値
 //==============================================
-#define RCV_TMR       200   // 無通信監視時間[ms]
-#define PWM_FREQ      400   // PWM周波数[Hz]
-#define PWM_RES       9     // PWM分解能[bit] (0〜511)
-#define SOFT_STEP     35    // ソフトスタートの1受信周期(50ms)あたりの最大PWM増加量
+#define RCV_TMR         200   // 無通信安全停止時間 [ms]
+#define UNPAIR_TMR      3000  // 無通信による相手固定解除（再ペアリング待機復帰）時間 [ms]
+#define PWM_FREQ        400   // PWM周波数 [Hz]
+#define PWM_RES         9     // PWM分解能 [bit] (0〜511)
+#define SOFT_STEP       35    // ソフトスタートの1受信周期(50ms)あたりの最大PWM増加量
 
-// ローバッテリー監視設定（3.7V リチウムイオン1セル仕様・分圧比 1/3）
-#define PIN_VBAT      0     // 電池電圧監視ピン (GPIO0 / ADC1_CH0)
-#define VDIV_RATIO    3.0   // 分圧比 ((20kΩ + 10kΩ) / 10kΩ = 3.0)
-#define VOLT_WARN     3.50  // 出力50%制限を開始する電圧（急激な電圧降下の予兆）[V]
-#define VOLT_STOP     3.25  // 強制全停止する限界電圧（保護回路が突然切れる前に安全停止）[V]
+// ローバッテリー監視設定（3.7V リチウムイオン1セル推奨値・分圧比 1/3）
+// ※乾電池やニッケル水素電池を使う場合は別添マニュアルの早見表に合わせて書き換えてください
+#define PIN_VBAT        0     // 電池電圧監視ピン (GPIO0 / ADC1_CH0)
+#define VDIV_RATIO      3.0   // 分圧比 ((20kΩ + 10kΩ) / 10kΩ = 3.0)
+#define VOLT_WARN       3.50  // 出力50%制限を開始する電圧 [V]
+#define VOLT_STOP       3.25  // 強制全停止する限界電圧 [V]
 
 // スキャン対象チャンネル（送信機側の1/6/11ch自動選択に追従）
 const uint8_t SCAN_CHANNELS[] = {1, 6, 11};
@@ -30,20 +32,21 @@ const uint8_t NUM_CHANNELS = 3;
 //==============================================
 // ポート割当て (ESP8684-WROOM-02C 安全配置)
 //==============================================
-#define LED_STS       8     // 通信状態表示 (負論理: LOWで点灯 / ストラップピン兼用)
-#define OUT_FWD       4     // 前進駆動 (PWM正論理)
-#define OUT_BAK       5     // 後進駆動 (PWM正論理)
-#define OUT_LFT       18    // 左折駆動 (正論理)
-#define OUT_RGT       7     // 右折駆動 (正論理)
-#define OUT_TRB       6     // ターボ駆動 (正論理)
-#define OUT_GPOUT     10    // 汎用駆動 (正論理)
-#define PIN_BOOT      9     // 書き込みモード兼用 (内部プルアップ)
+#define LED_STS         8     // 通信状態表示 (負論理: LOWで点灯 / ストラップピン兼用・10kΩ直接プルアップ推奨)
+#define OUT_FWD         4     // 前進駆動 (PWM正論理)
+#define OUT_BAK         5     // 後進駆動 (PWM正論理)
+#define OUT_LFT         18    // 左折駆動 (正論理)
+#define OUT_RGT         7     // 右折駆動 (正論理)
+#define OUT_TRB         6     // ターボ駆動 (正論理)
+#define OUT_GPOUT       10    // 汎用駆動 (正論理)
+#define PIN_BOOT        9     // 書き込みモード兼用 (内部プルアップ有効・通常時は開放)
 
 //==============================================
 // 大域変数・通信構造体
 //==============================================
 static uint8_t BCAST_MAC[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 static uint8_t bdy_mac[6];
+static uint8_t ctrl_mac[6]; // ペアリングした送信機のMACアドレス（RAM上のみ保持）
 
 struct __attribute__((packed)) RECV_MSG {
   uint8_t drv;    // 前後進 (0〜255, 中立128)
@@ -55,15 +58,16 @@ struct __attribute__((packed)) RECV_MSG {
 // Wi-Fi受信タスクとメインループで共有するため volatile 指定
 volatile RECV_MSG recv_msg_buf;
 volatile bool new_data_received = false;
-volatile int rcv_tmr = -1; // -1: 未ペアリング, 0: タイムアウト停止, >0: 正常受信中
+volatile bool is_paired = false;          // true: 相手MAC固定済み, false: ブロードキャスト待機中
+volatile unsigned long last_recv_ms = 0;  // 最後に有効パケットを受信した時刻 [ms]
 
 struct __attribute__((packed)) SEND_MSG {
   char id[4];         // 識別子 "RC24"
   uint8_t bdy_mac[6]; // 車体側MACアドレス
 } send_msg;
 
-static unsigned long tmr;
 static uint8_t ch_idx = 0;
+static unsigned long bcast_tmr = 0;
 
 // Hブリッジ貫通電流防止用の駆動履歴フラグ
 static bool hist_fwd = false;
@@ -123,12 +127,24 @@ void stopAllOutputs() {
 
 //==============================================
 // 受信コールバック関数 (Arduino ESP32コア v3.x 対応)
+// 設計思想: 最初に受信した送信機MACをRAM上で固定し、以後は他の送信機を無視する
 //==============================================
 void recv_cb(const esp_now_recv_info_t *recv_info, const uint8_t *data, int len) {
   if (len != sizeof(RECV_MSG)) return;
 
+  if (!is_paired) {
+    // 未ペアリング状態: 最初に操縦データを送ってきたコントローラーを相手としてRAMに固定
+    memcpy(ctrl_mac, recv_info->src_addr, 6);
+    is_paired = true;
+  } else {
+    // ペアリング済み状態: 固定した相手以外のコントローラーからのパケットはすべて無視
+    if (memcmp(recv_info->src_addr, ctrl_mac, 6) != 0) {
+      return;
+    }
+  }
+
   memcpy((void *)&recv_msg_buf, data, sizeof(RECV_MSG));
-  rcv_tmr = RCV_TMR;
+  last_recv_ms = millis();
   new_data_received = true;
 }
 
@@ -137,7 +153,7 @@ void recv_cb(const esp_now_recv_info_t *recv_info, const uint8_t *data, int len)
 //==============================================
 void setup(void) {
   Serial.begin(115200);
-  Serial.println("\n--- RC24 BODY (ESP8684 FINAL) START ---");
+  Serial.println("\n--- RC24 BODY (ESP8684 EVO) START ---");
 
   pinMode(LED_STS, OUTPUT);
   digitalWrite(LED_STS, HIGH); // 負論理：消灯
@@ -183,16 +199,13 @@ void setup(void) {
   esp_now_add_peer(&peer_info);
 
   esp_now_register_recv_cb(recv_cb);
-  tmr = millis();
-  Serial.println("Setup OK. Waiting for Controller...");
+  Serial.println("Setup OK. Broadcasting MAC for Pairing...");
 }
 //==============================================
 // メインループ
 //==============================================
 void loop(void) {
   unsigned long now = millis();
-  unsigned long elapsed = now - tmr;
-  tmr = now;
 
   // 常に電池電圧を監視
   checkBatteryVoltage(now);
@@ -204,23 +217,41 @@ void loop(void) {
     return;
   }
 
-  // 1. ペアリング待機中（1ch -> 6ch -> 11ch 高速巡回）
-  if (rcv_tmr < 0) {
-    uint8_t target_ch = SCAN_CHANNELS[ch_idx];
-    esp_wifi_set_channel(target_ch, WIFI_SECOND_CHAN_NONE);
+  // 1. 未ペアリング状態：1ch -> 6ch -> 11ch を巡回しながら自身のMACをブロードキャスト送信
+  if (!is_paired) {
+    if (now - bcast_tmr >= 40) {
+      bcast_tmr = now;
+      uint8_t target_ch = SCAN_CHANNELS[ch_idx];
+      esp_wifi_set_channel(target_ch, WIFI_SECOND_CHAN_NONE);
 
-    memcpy(send_msg.id, "RC24", 4);
-    memcpy(send_msg.bdy_mac, bdy_mac, 6);
-    esp_now_send(BCAST_MAC, (uint8_t *)&send_msg, sizeof(send_msg));
+      memcpy(send_msg.id, "RC24", 4);
+      memcpy(send_msg.bdy_mac, bdy_mac, 6);
+      esp_now_send(BCAST_MAC, (uint8_t *)&send_msg, sizeof(send_msg));
 
-    digitalWrite(LED_STS, (ch_idx % 2 == 0) ? LOW : HIGH);
-    ch_idx = (ch_idx + 1) % NUM_CHANNELS;
-    delay(40);
+      digitalWrite(LED_STS, (ch_idx % 2 == 0) ? LOW : HIGH);
+      ch_idx = (ch_idx + 1) % NUM_CHANNELS;
+    }
     return;
   }
 
-  // 2. 無通信タイムアウト（安全全停止）
-  if (rcv_tmr == 0) {
+  // 2. ペアリング済み状態の無通信監視（割り込み競合防止のため安全に時刻を取得）
+  noInterrupts();
+  unsigned long elapsed_since_recv = now - last_recv_ms;
+  interrupts();
+
+  // 2-A. 数秒間(3000ms)無通信が続いた場合：相手固定を解除し、再びブロードキャスト待機へ戻る
+  if (elapsed_since_recv >= UNPAIR_TMR) {
+    stopAllOutputs();
+    noInterrupts();
+    is_paired = false;
+    new_data_received = false;
+    interrupts();
+    Serial.println("Unpaired due to 3s timeout. Returning to Broadcast...");
+    return;
+  }
+
+  // 2-B. 200ms無通信の場合：安全全停止（ただし相手MAC固定は維持し復帰を待つ）
+  if (elapsed_since_recv >= RCV_TMR) {
     stopAllOutputs();
     digitalWrite(LED_STS, HIGH); // 消灯
     new_data_received = false;
@@ -345,11 +376,5 @@ void loop(void) {
 
     if (msg.gpout > 200) digitalWrite(OUT_GPOUT, HIGH);
     else if (msg.gpout < 50) digitalWrite(OUT_GPOUT, LOW);
-  }
-
-  // 受信監視タイマー減算
-  if (rcv_tmr > 0) {
-    rcv_tmr -= elapsed;
-    if (rcv_tmr < 0) rcv_tmr = 0;
   }
 }
