@@ -73,7 +73,7 @@
 | **ESP32-C3-WROOM-02 / ESP8684-WROOM-02C 共通** (統合版 v1.1.1-beta.2) | **ベータ版 (Beta)** | `RC24_ESP32C3_C2_BDY` / `RC24_ESP32C3_C2_CTR` | 基板パターンとGPIO番号を共通化し、同一スケッチを両モジュールへ書き込み可能。空きchスキャン（1/3/6/8/11ch）／固定CH3選択、相手MAC保持＋hello復旧、狭角スティック最適化、判別ジャンパ不要。 |
 
 > 📦 **旧版回路図について**  
-> デバイス統合前の回路図（ESP32-C3 / ESP8684 個別版）は、[`Circuit_Schematic/archive`](https://github.com/ToyDr-W/RC24_ESP_NOW/tree/main/Circuit_Schematic/archive) フォルダに保管しています。旧図面で製作された基板の保守や、改訂経緯の確認にご利用ください。新規製作には現行版の図面をお使いください。
+> デバイス統合前のベータ版の回路図（ESP32-C3 / ESP8684 個別版）は、[`Circuit_Schematic/archive`](https://github.com/ToyDr-W/RC24_ESP_NOW/tree/main/Circuit_Schematic/archive) フォルダに保管しています。旧図面で製作された基板の保守や、改訂経緯の確認にご利用ください。新規製作には現行版の図面をお使いください。
 
 - **📄 調整マニュアル**：各機種の電源・走行調整マニュアル・ボード設定ガイドは [ `document` ](https://github.com/ToyDr-W/RC24_ESP_NOW/tree/main/document) フォルダ内に格納しています。
 - **📐 回路図・配線図**：各機種の最新回路図・書き込み配線図は [ `Circuit_Schematic` ](https://github.com/ToyDr-W/RC24_ESP_NOW/tree/main/Circuit_Schematic) フォルダ内の画像をご参照ください。
