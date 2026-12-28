@@ -123,16 +123,32 @@
 ## 🇺🇸 English
 
 ### 📌 Overview
-**RC24_ESP_NOW** is an open-source firmware and hardware schematic repository to retrofit 2.4GHz toy RC cars with Giteki-certified Wi-Fi modules using **ESP-NOW**.
+**RC24_ESP_NOW** is an open-source firmware and hardware schematic repository for retrofitting 2.4 GHz toy RC cars with Giteki-certified Wi-Fi modules using **ESP-NOW**. It builds on the original design by Dr. Oizumi of Nabari City Tsutsujigaoka Toy Hospital, and welcomes derivative works and improvements from toy doctors everywhere, with attribution to the original developer and a note that the work has been modified.
 
 ### ✨ Key Features
-* **⚡ Instant Auto-Pairing**: Automatic connection on power-up.
-* **🚗 Smooth Acceleration & Full-Action Control**: Supports both full-action directional control and stepless speed adjustment via PWM.
-* **🚀 Turbo & Auxiliary Outputs**: Directional controls plus turbo/LED outputs.
-* **🛑 Fail-Safe Auto-Brake**: Halts motors within **0.2 seconds** on signal loss.
+* **⚡ Instant Auto-Pairing**: The body side and controller side find each other automatically on power-up, in either order. No pairing operation and no stored pairing information, so modules remain interchangeable.
+* **🚗 Smooth Acceleration & Full-Action Control**: Supports both full-action directional control and stepless speed adjustment via PWM, optimized for narrow-angle toy RC sticks.
+* **🚀 Turbo & Auxiliary Outputs**: Directional controls plus turbo and general-purpose outputs.
+* **🛑 Fail-Safe Auto-Brake**: Halts all motors within **0.2 seconds** on signal loss.
+* **🔒 Peer MAC Retention**: After pairing, each side keeps its original partner's MAC address and ignores other units, even after a long communication outage. If only the controller side is reset, it broadcasts a hello and only the body whose locked partner matches replies, restoring the original pair.
+* **📶 Channel Selection**: Channel scanning over candidates 1/3/6/8/11 with adjacent-channel weighting, or a fixed CH3 mode, selectable in the sketch header.
+* **🔋 Two-Stage Power Monitoring**: Output limiting and forced stop at low battery voltage to prevent over-discharge and sudden resets.
+
+### 🧪 Firmware Lineup
+| Module | Status | Folders (body / controller) |
+| :--- | :--- | :--- |
+| ESP-WROOM-02 (original) | Stable | `RC24NOW` |
+| ESP32-C3-WROOM-02 (original) | Stable | `RC24NOW32` |
+| ESP-WROOM-02 (revision 3) | Beta | `RC24_ESP02_BDY_REV3` / `RC24_ESP02_CTR_REV3` |
+| ESP32-C3-WROOM-02 / ESP8684-WROOM-02C (unified v1.1.1-beta.2) | Beta | `RC24_ESP32C3_C2_BDY` / `RC24_ESP32C3_C2_CTR` |
+
+> ⚠️ **About the Beta versions**  
+> In toy-hospital terms, a beta version is "a new treatment being tried with follow-up observation before discharge." The stable versions are the proven treatments; the beta versions add new ideas such as power monitoring and interference prevention. They are compile-verified, and hardware follow-up is continuing together with the community. Reports of what worked and what did not are equally valuable case notes, so please feel free to share ideas and results via Issues.
 
 ### 📥 How to Download
 Click the green **`[ <> Code ]`** button at the top right of the repository page and select **`Download ZIP`**.
 
 ### 📖 Documentation & Acknowledgements
 * 📘 **[GitHub Wiki](https://github.com/ToyDr-W/RC24_ESP_NOW/wiki)** | 📝 **[Blog](https://blog.canpan.info/charts/archive/491)**
+* The core design is based on the work of **Dr. Oizumi, Director of Nabari City Tsutsujigaoka Toy Hospital**. When redistributing modified versions, please credit the original developer and note that the work has been modified.
+
