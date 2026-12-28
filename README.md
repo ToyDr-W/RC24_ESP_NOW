@@ -75,15 +75,6 @@
 > 📦 **旧版回路図・ドキュメントについて**  
 > デバイス統合前の回路図（ESP02 / ESP32-C3 / ESP8684 個別版）や旧ドキュメントは、[`Circuit_Schematic/archive`](https://github.com/ToyDr-W/RC24_ESP_NOW/tree/main/Circuit_Schematic/archive) フォルダに保管しています。旧図面で製作された基板の保守や、改訂経緯の確認にご利用ください。新規製作には現行版の図面をお使いください。
 
-
-Wiki対応表の直下用
-
-markdown
-※デバイス統合前の旧版回路図は、リポジトリの [`Circuit_Schematic/archive`](https://github.com/ToyDr-W/RC24_ESP_NOW/tree/main/Circuit_Schematic/archive) フォルダに保管しています。旧図面で製作された基板の保守や、改訂経緯の確認にご利用ください。
-
-
-アーカイブフォルダの場所が document/archive など別の構成になりましたら、リンク先だけ差し替えてください。整理後のフォルダ構成が決まりましたら、こちらでリンクの実在確認もします。
-
 - **📄 調整マニュアル**：各機種の電源・走行調整マニュアル・ボード設定ガイドは [ `document` ](https://github.com/ToyDr-W/RC24_ESP_NOW/tree/main/document) フォルダ内に格納しています。
 - **📐 回路図・配線図**：各機種の最新回路図・書き込み配線図は [ `Circuit_Schematic` ](https://github.com/ToyDr-W/RC24_ESP_NOW/tree/main/Circuit_Schematic) フォルダ内の画像をご参照ください。
 
