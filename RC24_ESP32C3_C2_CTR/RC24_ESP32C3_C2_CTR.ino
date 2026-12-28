@@ -6,6 +6,10 @@
 //   狭角スティック最適化を取り込み。CCP読み取りを4回平均化し、
 //   中心不感帯VR_DEADZONEとフル出力到達幅VR_MAX_SPANによる比例計算に変更。
 //   判別ジャンパ(IO3/IO1)は取り込まず、IO0電圧自動判別(47kΩ常設)を維持。
+// v1.1.1-beta.2変更点: Dr.大泉氏の助言により、送信失敗が続いても相手MACを
+//   書き替えず元の車体への送信を続ける方式へ変更（再ペアリング・再スキャンを廃止）。
+//   送信機だけリセットした場合は、候補chを巡回してhelloを放送し、固定済み相手と
+//   MACが一致した車体だけの返信を受けて当初のペアへ復旧する。
 // ボリューム回路(決定値): 3.3V-2.2kΩ-5kΩVR-GND、ワイパーをIO0へ接続。
 //   IO0-3.3V間に47kΩプルアップ常設(FULL時はVR未接続でADC上限→自動判別)。
 //   ワイパー-GND間に0.01μF(ノイズ対策)。判別ジャンパは不要。
@@ -20,7 +24,7 @@
 #include <esp_wifi.h>
 #include <esp_now.h>
 
-#define RC24_FW_VERSION "v1.1.1-beta.1"  // 統合版（旧作業名: 統合版REV5）
+#define RC24_FW_VERSION "v1.1.1-beta.2"  // 統合版（旧作業名: 統合版REV5）
 
 //==============================================
 // アプリケーション設定値
@@ -45,7 +49,8 @@
 //==============================================
 #define RC24_USE_CHANNEL_SCAN  1
 #define RC24_FIXED_CHANNEL     3
-#define SEND_FAIL_LIMIT        60  // 送信失敗がこの回数続いたら再ペアリングへ戻る（60回×50ms=約3秒）
+#define HELLO_SEARCH_DELAY_MS  2000 // 未ペアでこの時間待っても車体放送が無ければhello探索へ移る[ms]
+#define HELLO_DWELL_MS         150  // hello探索で1chに滞在する時間[ms]
 
 const uint8_t SCAN_CHANNELS[] = {1, 3, 6, 8, 11};
 const uint8_t NUM_CHANNELS = sizeof(SCAN_CHANNELS) / sizeof(SCAN_CHANNELS[0]);
@@ -78,7 +83,10 @@ const uint8_t NUM_CHANNELS = sizeof(SCAN_CHANNELS) / sizeof(SCAN_CHANNELS[0]);
 //==============================================
 // 大域変数・通信構造体
 //==============================================
+static uint8_t BCAST_MAC[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 static uint8_t bdy_mac[6];
+static uint8_t ctr_mac[6];
+static volatile uint8_t recv_channel = RC24_FIXED_CHANNEL; // ペアリング信号を受けたch
 static volatile uint8_t pear_sts = 0; // 0:未接続, 1:受信済, 2:登録完了
 static uint8_t active_channel = RC24_FIXED_CHANNEL;
 static volatile int send_fail_count = 0; // 連続送信失敗回数
@@ -94,6 +102,12 @@ struct __attribute__((packed)) RECV_MSG {
   char id[4];
   uint8_t bdy_mac[6];
 } recv_msg;
+
+// hello（送信機リセット後の復旧用。識別子 "RC2H"）
+struct __attribute__((packed)) HELLO_MSG {
+  char id[4];
+  uint8_t ctr_mac[6];
+} hello_msg;
 
 static bool is_ccpd_mode = false;
 static int vol1_center = 2048;
@@ -158,7 +172,7 @@ void send_cb(const wifi_tx_info_t *info, esp_now_send_status_t status) {
   digitalWrite(LED_STS, (status == ESP_NOW_SEND_SUCCESS) ? LOW : HIGH);
   if (status == ESP_NOW_SEND_SUCCESS) {
     send_fail_count = 0;
-  } else if (send_fail_count < SEND_FAIL_LIMIT) {
+  } else if (send_fail_count < 255) {
     send_fail_count++;
   }
 }
@@ -171,6 +185,7 @@ void recv_cb(const esp_now_recv_info_t *recv_info, const uint8_t *data, int len)
 
   if (pear_sts == 0) {
     memcpy(bdy_mac, recv_msg.bdy_mac, 6);
+    recv_channel = active_channel; // 受信した時点のchを記録する
     pear_sts = 1;
   }
 }
@@ -236,6 +251,16 @@ void setup(void) {
   esp_now_register_send_cb(send_cb);
   esp_now_register_recv_cb(recv_cb);
 
+  // hello放送用のブロードキャストピアと自MAC
+  esp_now_peer_info_t bcast_info = {};
+  memcpy(bcast_info.peer_addr, BCAST_MAC, 6);
+  bcast_info.channel = 0;
+  bcast_info.encrypt = false;
+  esp_now_add_peer(&bcast_info);
+  WiFi.macAddress(ctr_mac);
+  memcpy(hello_msg.id, "RC2H", 4);
+  memcpy(hello_msg.ctr_mac, ctr_mac, 6);
+
   send_msg.gpout = 32; // 汎用出力初期値OFF
   Serial.println("Setup OK. Waiting for Body...");
 }
@@ -248,9 +273,29 @@ void loop(void) {
   delay(LOOP_TMR);
 
   // 1. 車体からのペアリング信号待ち
+  //    起動直後は選んだchで車体の放送を待つ（車体が候補chを巡回してくる）。
+  //    一定時間待っても放送が無ければ、送信機だけリセットして車体が相手固定を
+  //    保持している場合とみなし、候補chを巡回してhelloを放送する。
+  //    固定済み相手とMACが一致した車体だけが返信するので、当初のペアへ復旧できる。
   if (pear_sts == 0) {
     static uint8_t blink = 0;
+    static unsigned long unpaired_since = 0;
+    static unsigned long last_hop = 0;
+    static uint8_t search_idx = 0;
+    unsigned long now = millis();
+    if (unpaired_since == 0) unpaired_since = now;
     digitalWrite(LED_STS, ((blink++ / 5) % 2 == 0) ? LOW : HIGH);
+    if (now - unpaired_since >= HELLO_SEARCH_DELAY_MS) {
+#if RC24_USE_CHANNEL_SCAN
+      if (now - last_hop >= HELLO_DWELL_MS) {
+        last_hop = now;
+        active_channel = SCAN_CHANNELS[search_idx];
+        search_idx = (search_idx + 1) % NUM_CHANNELS;
+        setWifiChannel(active_channel);
+      }
+#endif
+      esp_now_send(BCAST_MAC, (uint8_t *)&hello_msg, sizeof(hello_msg));
+    }
     return;
   }
 
@@ -258,6 +303,7 @@ void loop(void) {
   if (pear_sts == 1) {
     esp_now_peer_info_t peer_info = {};
     memcpy(peer_info.peer_addr, bdy_mac, 6);
+    active_channel = recv_channel;
     peer_info.channel = active_channel;
     peer_info.encrypt = false;
 
@@ -316,16 +362,7 @@ void loop(void) {
   // 7. 車体側へ送信
   esp_now_send(bdy_mac, (uint8_t *)&send_msg, sizeof(send_msg));
 
-  // 8. 送信失敗が続いたら相手を解除し、再ペアリングへ戻る。
-  //    車体だけ再起動・交換された場合や、相手の電源が切れた場合の復旧用。
-  //    スキャン方式ではこの時点で改めて最適chを選び直す。
-  if (pear_sts == 2 && send_fail_count >= SEND_FAIL_LIMIT) {
-    esp_now_del_peer(bdy_mac);
-    pear_sts = 3; // 再スキャン中はペアリング信号を受け付けない
-    send_fail_count = 0;
-    active_channel = selectBestChannel();
-    setWifiChannel(active_channel);
-    pear_sts = 0;
-    Serial.println("Peer released. Waiting for Body...");
-  }
+  // 8. 送信失敗が続いても相手MACは書き替えず、元の車体への送信を続ける
+  //    （Dr.大泉氏の助言）。車体だけリセットした場合は、車体が放送を再開し
+  //    巡回chが一致した時点で操縦データを受けて同じ送信機を再固定する。
 }

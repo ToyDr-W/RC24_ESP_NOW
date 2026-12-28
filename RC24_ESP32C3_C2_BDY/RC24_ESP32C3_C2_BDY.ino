@@ -3,8 +3,7 @@
 // Modified & Unified by ToyDr-W [RC24_ESP32C3_C2_BDY]
 // 機能: 1ファイル両対応・chスキャン(1/3/6/8/11ch)／固定CH3選択・初動底上げ・PWMソフトスタート・2段階電圧監視・貫通電流防止
 // v1.1.1-beta.1確認点: GitHub公開版v1.1.0-beta.4(ESP32C3_BDY_REV2 / ESP8684_BDY)と照合。
-//   初動底上げ(PWM_MIN)・ソフトスタート・2段階電圧監視・相手固定3秒解除は
-//   統合版に既に実装済みのため、車体側の動作変更はない（版数と注記のみ更新）。
+//   初動底上げ(PWM_MIN)・ソフトスタート・2段階電圧監視・相手固定は統合版に既に実装済みのため、車体側の動作変更はない（版数と注記のみ更新）。
 //   ESP8684版に無いPWM_MINはESP32C3改訂2版側の仕様を正として維持する。
 //   緊急停止時（ローバッテリー限界・無通信タイムアウト）は、Dr.大泉氏の助言により
 //   ledcDetach()でPWMを即時切り離してLOW固定する方式を取り込んだ（通常の中立・
@@ -21,7 +20,7 @@
 #include <esp_wifi.h>
 #include <esp_now.h>
 
-#define RC24_FW_VERSION "v1.1.1-beta.1"  // 統合版（旧作業名: 統合版REV5）
+#define RC24_FW_VERSION "v1.1.1-beta.2"  // 統合版（旧作業名: 統合版REV5）
 
 //==============================================
 // アプリケーション設定値
@@ -51,7 +50,6 @@
 //==============================================
 #define RC24_USE_CHANNEL_SCAN  1
 #define RC24_FIXED_CHANNEL     3
-#define PAIR_RELEASE_MS        3000  // 無通信がこの時間続いたら相手固定を解除し再探索へ戻る[ms]
 #define PAIR_DWELL_MS          70    // スキャン方式で1chに滞在する時間[ms]（送信周期50msより長くする）
 
 const uint8_t SCAN_CHANNELS[] = {1, 3, 6, 8, 11};
@@ -105,6 +103,14 @@ struct __attribute__((packed)) SEND_MSG {
   char id[4];         // 識別子 "RC24"
   uint8_t bdy_mac[6]; // 車体側MACアドレス
 } send_msg;
+
+// 送信機からのhello（送信機リセット後の復旧用。識別子 "RC2H"）
+struct __attribute__((packed)) HELLO_MSG {
+  char id[4];
+  uint8_t ctr_mac[6];
+};
+volatile bool hello_reply_pending = false;
+volatile uint8_t hello_mac[6];
 
 static unsigned long tmr;
 static uint8_t ch_idx = 0;
@@ -208,12 +214,41 @@ void ensurePwmAttached() {
   pwm_attached = true;
 }
 
+// helloへの返信（メインループから呼ぶ。コールバック内では送信しない）
+void processHelloReply() {
+  if (!hello_reply_pending) return;
+  hello_reply_pending = false;
+  uint8_t mac[6];
+  memcpy(mac, (void *)hello_mac, 6);
+  if (!esp_now_is_peer_exist(mac)) {
+    esp_now_peer_info_t peer_info = {};
+    memcpy(peer_info.peer_addr, mac, 6);
+    peer_info.channel = 0; // 現在のチャンネル
+    peer_info.encrypt = false;
+    if (esp_now_add_peer(&peer_info) != ESP_OK) return;
+  }
+  memcpy(send_msg.id, "RC24", 4);
+  memcpy(send_msg.bdy_mac, bdy_mac, 6);
+  esp_now_send(mac, (uint8_t *)&send_msg, sizeof(send_msg));
+  Serial.println("Hello reply sent to paired controller.");
+}
+
 //==============================================
 // 受信コールバック関数 (Arduino ESP32コア v3.x 対応)
 //==============================================
 void recv_cb(const esp_now_recv_info_t *recv_info, const uint8_t *data, int len) {
-  if (len != sizeof(RECV_MSG)) return;
   if (recv_info == nullptr || recv_info->src_addr == nullptr) return;
+
+  // hello受信: 固定済みの相手とMACが一致した場合だけ返信を予約する。
+  // 別の車体の相手からのhelloには応答しないため、複数台でも当初のペアにだけ復旧する。
+  if (len == sizeof(HELLO_MSG) && memcmp(data, "RC2H", 4) == 0) {
+    if (peer_locked && memcmp((void *)locked_mac, recv_info->src_addr, 6) == 0) {
+      memcpy((void *)hello_mac, recv_info->src_addr, 6);
+      hello_reply_pending = true;
+    }
+    return;
+  }
+  if (len != sizeof(RECV_MSG)) return;
 
   // 最初に操縦データを送ってきたコントローラーだけを相手として固定する。
   // 固定中は他のコントローラーからのデータを無視する（混信・誤操作防止）。
@@ -319,6 +354,9 @@ void loop(void) {
   // 常に電池電圧を監視
   checkBatteryVoltage(now);
 
+  // 送信機リセット後のhelloへ返信する（固定済み相手の場合のみ予約される）
+  processHelloReply();
+
   // 0. ローバッテリー限界停止（最優先の安全保護）
   if (bat_state == 2) {
     hardStopOutputs();
@@ -358,14 +396,9 @@ void loop(void) {
     digitalWrite(LED_STS, HIGH); // 消灯
     new_data_received = false;
 
-    // 無通信が一定時間続いたら相手固定を解除し、再ペアリング待ちへ戻る。
-    // これによりコントローラーだけ再起動した場合や相手交換時にも復旧できる。
-    if (peer_locked && (now - last_recv_ms >= PAIR_RELEASE_MS)) {
-      peer_locked = false;
-      rcv_tmr = -1;
-      ch_idx = 0;
-      Serial.println("Peer released. Waiting for Controller...");
-    }
+    // 相手MACは書き替えず、元の送信機からの通信回復を待つ（Dr.大泉氏の助言）。
+    // 複数台運用時に、通信遮断をきっかけに別の個体とペアになることを防ぐ。
+    // 送信機だけリセットした場合はhello返信で当初のペアへ復旧する。
     return;
   }
 
