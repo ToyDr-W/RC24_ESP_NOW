@@ -70,7 +70,7 @@
 | **ESP-WROOM-02** (従来版) | **安定版 (Stable)** | `RC24NOW` (`RC24_ESP02_BDY` / `CTR`) | 実績豊富・情報が多い。まずは確実な修理をしたい場合。 |
 | **ESP32-C3-WROOM-02** (従来版) | **安定版 (Stable)** | `RC24NOW32` (`RC24_ESP32_BDY` / `CTR`) | 開発元動作確認済みのESP32-C3安定版。まずは確実な修理をしたい場合。 |
 | **ESP-WROOM-02** (改訂3版) | **ベータ版 (Beta)** | `RC24_ESP02_BDY_REV3` / `RC24_ESP02_CTR_REV3` | 既存のESP02資産を活かしつつ、電源監視などの機能拡張を試す場合。 |
-| **ESP32-C3-WROOM-02 / ESP8684-WROOM-02C 共通** (統合版 v1.1.1-beta.2) | **ベータ版 (Beta)** | `RC24_ESP32C3_C2_BDY` / `RC24_ESP32C3_C2_CTR` | 基板パターンとGPIO番号を共通化し、同一スケッチを両モジュールへ書き込み可能。空きchスキャン（1/3/6/8/11ch）／固定CH3選択、相手MAC保持＋hello復旧、狭角スティック最適化、判別ジャンパ不要。 |
+| **ESP32-C3-WROOM-02 / ESP8684-WROOM-02C 共通** (統合版 v1.1.1-beta.3) | **ベータ版 (Beta)** | `RC24_ESP32C3_C2_BDY` / `RC24_ESP32C3_C2_CTR` | 基板パターンとGPIO番号を共通化し、同一スケッチを両モジュールへ書き込み可能。空きchスキャン（1/3/6/8/11ch）／固定CH3選択、相手MAC保持＋hello復旧、狭角スティック最適化、判別ジャンパ不要。 |
 
 > 📦 **旧版回路図について**  
 > デバイス統合前のベータ版の回路図（ESP32-C3 / ESP8684 個別版）は、[`Circuit_Schematic/archive`](https://github.com/ToyDr-W/RC24_ESP_NOW/tree/main/Circuit_Schematic/archive) フォルダに保管しています。旧図面で製作された基板の保守や、改訂経緯の確認にご利用ください。新規製作には現行版の図面をお使いください。
@@ -102,7 +102,7 @@
 <img width="40%" alt="250920_RC24_CTR (2)" src="https://github.com/user-attachments/assets/31204058-d2ee-49a4-8827-f2ee287ff22a" />
 <img width="40%" alt="250922_RC24_BDY (2)" src="https://github.com/user-attachments/assets/ab47b118-2cfa-4d05-a44c-23b41224e521" />
 </p>
-本プロジェクトの**回路図、詳しい使い方やカスタマイズ方法などの日本語解説**は、専用の**Wiki（ウィキ）ページ**にて（以下のリンクから最新の解説ページへ移動して）ご参照ください。
+本プロジェクトの **回路図、詳しい使い方やカスタマイズ方法などの日本語解説** は、専用の **Wiki（ウィキ）ページ** にて（以下のリンクから最新の解説ページへ移動して）ご参照ください。
 
 👉<a href="https://github.com/ToyDr-W/RC24_ESP_NOW/wiki/Home" target="_blank">📖 ESP02マイコン換装用ファームウェア解説・回路図（Wikiページ）へ移動する</a>
 
