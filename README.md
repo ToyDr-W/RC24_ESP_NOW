@@ -38,7 +38,7 @@
 
 ### 🧪 対応マイコン・ファームウェア一覧（ベータ版追加）
 
-現在、実績のある**安定版（ESP02 / ESP32-C3従来版）**に加え、電源監視・ソフトスタート・空きch自動選択などを搭載した**ベータ版（検証版）**を公開しています。ESP32-C3とESP8684（ESP32-C2）については、基板とGPIOを共通化した**統合版 v1.1.1-beta.2** を追加しました。
+現在、実績のある**安定版（ESP02 / ESP32-C3従来版）**に加え、電源監視・ソフトスタート・空きch自動選択などを搭載した**ベータ版（検証版）**を公開しています。ESP32-C3とESP8684（ESP32-C2）については、基板とGPIOを共通化した**統合版 v1.1.1-beta.3** を追加しました。
 - ハードウェア配線の最適化に伴い、一部GPIOのピン配置を変更しています（詳細はWikiのピン配置表を参照）。
 修理対象のおもちゃや手持ち部品に合わせてお選びください。
 
@@ -142,7 +142,7 @@
 | ESP-WROOM-02 (original) | Stable | `RC24NOW` |
 | ESP32-C3-WROOM-02 (original) | Stable | `RC24NOW32` |
 | ESP-WROOM-02 (revision 3) | Beta | `RC24_ESP02_BDY_REV3` / `RC24_ESP02_CTR_REV3` |
-| ESP32-C3-WROOM-02 / ESP8684-WROOM-02C (unified v1.1.1-beta.2) | Beta | `RC24_ESP32C3_C2_BDY` / `RC24_ESP32C3_C2_CTR` |
+| ESP32-C3-WROOM-02 / ESP8684-WROOM-02C (unified v1.1.1-beta.3) | Beta | `RC24_ESP32C3_C2_BDY` / `RC24_ESP32C3_C2_CTR` |
 
 > ⚠️ **About the Beta versions**  
 > In toy-hospital terms, a beta version is "a new treatment being tried with follow-up observation before discharge." The stable versions are the proven treatments; the beta versions add new ideas such as power monitoring and interference prevention. They are compile-verified, and hardware follow-up is continuing together with the community. Reports of what worked and what did not are equally valuable case notes, so please feel free to share ideas and results via Issues.
