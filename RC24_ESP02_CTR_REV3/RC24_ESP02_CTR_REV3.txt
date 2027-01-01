@@ -109,6 +109,7 @@ uint8_t selectBestChannel() {
 // 送信・受信コールバック関数
 //==============================================
 void send_cb(uint8_t *mac, uint8_t sendStatus) {
+  if (pear_sts != 2) return; // 未ペア時は点滅表示を上書きしない (hello放送の送信結果で点灯に変わるバグ修正)
   // 正論理LED: 送信成功(0)で点灯(HIGH)、失敗で消灯(LOW)
   digitalWrite(LED_STS, (sendStatus == 0) ? HIGH : LOW);
 }

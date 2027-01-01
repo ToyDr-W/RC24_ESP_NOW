@@ -26,7 +26,7 @@
 #include <esp_wifi.h>
 #include <esp_now.h>
 
-#define RC24_FW_VERSION "v1.1.1-beta.3"  // 統合版（旧作業名: 統合版REV5）
+#define RC24_FW_VERSION "v1.1.1-beta.4"  // 統合版（旧作業名: 統合版REV5）
 
 //==============================================
 // アプリケーション設定値
@@ -51,6 +51,12 @@
 //==============================================
 #define RC24_USE_CHANNEL_SCAN  1
 #define RC24_FIXED_CHANNEL     3
+// ペアリング時の近接判定（初期案・実機測定で確定する）
+// 電源投入直後の未ペア状態で、受信RSSIがこの値以上の相手だけを
+// ペアリング対象にする。近づけて電源を入れる運用を前提とし、
+// 隣の机の相手との誤ペアを防ぐ。ペア成立後は判定しない。
+// hello復旧はMAC一致が条件のため判定対象外。
+#define RC24_PAIR_RSSI_MIN     (-60)  // [dBm] 初期案
 #define HELLO_SEARCH_DELAY_MS  2000 // 未ペアでこの時間待っても車体放送が無ければhello探索へ移る[ms]
 #define HELLO_DWELL_MS         150  // hello探索で1chに滞在する時間[ms]
 
@@ -171,7 +177,10 @@ bool setWifiChannel(uint8_t ch) {
 //==============================================
 void send_cb(const wifi_tx_info_t *info, esp_now_send_status_t status) {
   // 負論理LED: 送信成功で点灯(LOW)、失敗で消灯(HIGH)
-  digitalWrite(LED_STS, (status == ESP_NOW_SEND_SUCCESS) ? LOW : HIGH);
+  // 未ペア時は点滅表示を上書きしない (hello放送の送信結果で点灯に変わるバグ修正)
+  if (pear_sts == 2) {
+    digitalWrite(LED_STS, (status == ESP_NOW_SEND_SUCCESS) ? LOW : HIGH);
+  }
   if (status == ESP_NOW_SEND_SUCCESS) {
     send_fail_count = 0;
   } else if (send_fail_count < 255) {
@@ -186,6 +195,9 @@ void recv_cb(const esp_now_recv_info_t *recv_info, const uint8_t *data, int len)
   if (memcmp(recv_msg.id, "RC24", 4) != 0) return;
 
   if (pear_sts == 0) {
+    // 近接判定: 弱く聞こえた車体は対象にせず、近づくまで探索を続ける
+    if (recv_info == nullptr || recv_info->rx_ctrl == nullptr ||
+        recv_info->rx_ctrl->rssi < RC24_PAIR_RSSI_MIN) return;
     memcpy(bdy_mac, recv_msg.bdy_mac, 6);
     recv_channel = active_channel; // 受信した時点のchを記録する
     pear_sts = 1;
